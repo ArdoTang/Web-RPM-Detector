@@ -98,6 +98,7 @@ function currentWorkerConfig(): WorkerConfig {
     fftSize: controls.state.fftSize,
     sampleRate,
     cylinders: controls.state.cylinders,
+    firingMode: controls.state.firingMode,
     rpmMin: controls.state.rpmMin,
     rpmMax: controls.state.rpmMax,
   };
@@ -129,7 +130,7 @@ function updateReadout(): void {
   const parts = [
     `原始 ${tracked.locked ? tracked.rpm.toFixed(0) : '—'} RPM`,
     `校正後 ${tracked.locked ? calibrated.toFixed(0) : '—'} RPM`,
-    `f_fire ${estimate.freqHz > 0 ? estimate.freqHz.toFixed(1) : '—'} Hz`,
+    `f0 ${estimate.freqHz > 0 ? estimate.freqHz.toFixed(1) : '—'} Hz`,
     `耗時 ${lastResult.computeMs.toFixed(1)} ms`,
   ];
   if (candidate) parts.push(`命中諧波 ${candidate.hits}/${candidate.harmonicsConsidered}`);
@@ -321,6 +322,7 @@ const controls = new Controls(
     },
     onEngineChange(preset, rpmMin, rpmMax) {
       controls.state.cylinders = preset.cylinders;
+      controls.state.firingMode = preset.firingMode;
       controls.state.rpmMin = rpmMin;
       controls.state.rpmMax = rpmMax;
       controls.state.presetId = preset.id;
@@ -388,3 +390,4 @@ window.addEventListener('pagehide', () => {
 window.addEventListener('beforeunload', () => {
   if (capture) stopCapture();
 });
+

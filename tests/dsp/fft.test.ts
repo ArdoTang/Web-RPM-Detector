@@ -107,3 +107,4 @@ describe('Windowed calibrated magnitude spectrum', () => {
     expect(mag[bin - 1]).toBeLessThan(0.01);
   });
 });
+

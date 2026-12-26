@@ -260,3 +260,4 @@ export class SpectrumCanvas {
     ctx.fillText(label, padL + plotW - 4, padT + 3);
   }
 }
+

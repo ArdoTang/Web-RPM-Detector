@@ -1,7 +1,10 @@
+import type { FiringMode } from '../config/engine-presets';
+
 export interface WorkerConfig {
   fftSize: number;
   sampleRate: number;
   cylinders: number;
+  firingMode?: FiringMode;
   rpmMin: number;
   rpmMax: number;
 }

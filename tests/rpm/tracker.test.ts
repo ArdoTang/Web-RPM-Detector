@@ -32,32 +32,30 @@ describe('RpmTracker', () => {
       { rpm: 3000 },
       { rpm: 3050 },
       { rpm: 3000 },
+      { rpm: 3020 },
     ]);
     expect(out.locked).toBe(true);
-    // Smoothed output near median (~3020) and not jumping exactly to raw last value.
     expect(out.rpm).toBeGreaterThan(2950);
     expect(out.rpm).toBeLessThan(3100);
   });
 
   it('median rejects a single isolated spike within the window', () => {
     const tracker = new RpmTracker(cfg);
-    // Lock at ~3000
     feed(tracker, [
       { rpm: 3000 },
       { rpm: 3000 },
       { rpm: 3000 },
       { rpm: 3000 },
     ]);
-    // Feed raw values where one is a spike but within outlier threshold (so it enters median buffer)
-    const t = 1200;
+    const t = 1600;
     const after = [
       { rpm: 3000, timestampMs: t },
-      { rpm: 3700, timestampMs: t + 100 }, // spike
+      { rpm: 3700, timestampMs: t + 100 },
       { rpm: 3000, timestampMs: t + 200 },
       { rpm: 3000, timestampMs: t + 300 },
       { rpm: 3000, timestampMs: t + 400 },
     ];
-    let out = tracker.update({ rpm: 0, confidence: 0, valid: false, timestampMs: 1150 });
+    let out = tracker.update({ rpm: 0, confidence: 0, valid: false, timestampMs: 1550 });
     for (const s of after) {
       out = tracker.update({ rpm: s.rpm, confidence: 0.9, valid: true, timestampMs: s.timestampMs });
     }
@@ -84,15 +82,11 @@ describe('RpmTracker', () => {
       { rpm: 3000 },
       { rpm: 3000 },
       { rpm: 3000 },
+      { rpm: 3000 },
     ]);
     const out = feed(
       tracker,
-      [
-        { rpm: 7000 },
-        { rpm: 7000 },
-        { rpm: 7000 },
-        { rpm: 7000 },
-      ],
+      Array.from({ length: cfg.outlierConfirmFrames + 1 }, () => ({ rpm: 7000 })),
       100,
     );
     expect(out.locked).toBe(true);
@@ -102,6 +96,7 @@ describe('RpmTracker', () => {
   it('accelerates smoothly toward a valid gradual ramp (acceleration limit)', () => {
     const tracker = new RpmTracker(cfg);
     feed(tracker, [
+      { rpm: 3000 },
       { rpm: 3000 },
       { rpm: 3000 },
       { rpm: 3000 },
@@ -152,6 +147,7 @@ describe('RpmTracker', () => {
   it('reset clears locked state', () => {
     const tracker = new RpmTracker(cfg);
     feed(tracker, [
+      { rpm: 3000 },
       { rpm: 3000 },
       { rpm: 3000 },
       { rpm: 3000 },

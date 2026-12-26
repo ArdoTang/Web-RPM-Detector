@@ -1,5 +1,5 @@
 import { DISPLAY_MAX_HZ_OPTIONS, FFT_SIZE_OPTIONS, type DisplayMaxHz, type FftSize } from '../config/defaults';
-import { ENGINE_PRESETS, type EnginePreset } from '../config/engine-presets';
+import { ENGINE_PRESETS, type EnginePreset, type FiringMode } from '../config/engine-presets';
 
 export interface ControlState {
   presetId: string;
@@ -10,6 +10,7 @@ export interface ControlState {
   rpmMin: number;
   rpmMax: number;
   cylinders: number;
+  firingMode: FiringMode;
 }
 
 export interface ControlCallbacks {
@@ -76,6 +77,7 @@ export class Controls {
     this.state = {
       presetId: preset0.id,
       cylinders: preset0.cylinders,
+      firingMode: preset0.firingMode,
       fftSize: saved.fftSize === 16384 ? 16384 : initial.fftSize,
       displayMaxHz: saved.displayMaxHz === 1000 ? 1000 : initial.displayMaxHz,
       rpmOffset: typeof saved.rpmOffset === 'number' ? clamp(saved.rpmOffset, -1000, 1000) : initial.offset,
@@ -142,6 +144,7 @@ export class Controls {
       const preset = ENGINE_PRESETS.find((p) => p.id === this.presetSel.value) ?? ENGINE_PRESETS[0];
       this.state.presetId = preset.id;
       this.state.cylinders = preset.cylinders;
+      this.state.firingMode = preset.firingMode;
       this.state.rpmMin = preset.rpmMin;
       this.state.rpmMax = preset.rpmMax;
       this.rpmMinInput.value = String(preset.rpmMin);
@@ -203,3 +206,4 @@ export class Controls {
     }
   }
 }
+

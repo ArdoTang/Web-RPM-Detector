@@ -19,13 +19,6 @@ export interface TrackerOutput {
   confidence: number;
 }
 
-interface Snapshot {
-  rpm: number;
-  confidence: number;
-  valid: boolean;
-  timestampMs: number;
-}
-
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = sorted.length >> 1;
@@ -35,7 +28,6 @@ function median(values: number[]): number {
 export class RpmTracker {
   private readonly cfg: TrackerConfig;
   private readonly history: number[] = [];
-  private readonly snapshots: Snapshot[] = [];
   private emaRpm = 0;
   private locked = false;
   private lockCount = 0;
@@ -51,7 +43,6 @@ export class RpmTracker {
 
   reset(): void {
     this.history.length = 0;
-    this.snapshots.length = 0;
     this.emaRpm = 0;
     this.locked = false;
     this.lockCount = 0;
@@ -85,13 +76,18 @@ export class RpmTracker {
 
     if (!usable) {
       this.unlockCount++;
-      this.outlierCount = 0;
+      // Only clear a pending outlier streak after two consecutive unusable frames
+      // so a single noisy frame does not stall genuine throttle/gear transitions.
+      if (this.unlockCount >= 2) {
+        this.outlierCount = 0;
+      }
       this.lastConfidence = input.confidence;
       if (this.locked && this.unlockCount >= cfg.unlockFrames) {
         this.locked = false;
         this.history.length = 0;
         this.emaRpm = 0;
         this.lockCount = 0;
+        this.outlierCount = 0;
       }
       return {
         rpm: this.locked ? this.emaRpm : 0,
@@ -111,7 +107,6 @@ export class RpmTracker {
       );
       if (Math.abs(input.rpm - this.emaRpm) > maxDelta) {
         this.outlierCount++;
-        // Track repeated consistent outliers: a genuine gear/throttle jump may persist.
         const consistent =
           this.outlierCount > 1 &&
           Math.abs(input.rpm - this.outlierCandidateRpm) <= Math.max(200, input.rpm * 0.1);
@@ -121,7 +116,6 @@ export class RpmTracker {
         }
         this.lastConfidence = input.confidence;
         if (this.outlierCount >= cfg.outlierConfirmFrames && consistent) {
-          // Accept the new level: reset history and re-lock to candidate.
           this.history.length = 0;
           this.history.push(input.rpm);
           this.emaRpm = input.rpm;
@@ -143,7 +137,6 @@ export class RpmTracker {
     if (this.history.length > cfg.medianWindow) this.history.shift();
     const med = median(this.history);
 
-    // Acceleration limiting: during acceleration allow faster response by limiting EMA jump.
     if (!this.locked) {
       this.emaRpm = med;
       this.lockCount++;
@@ -164,7 +157,6 @@ export class RpmTracker {
     if (next - this.emaRpm > maxStep) next = this.emaRpm + maxStep;
     if (this.emaRpm - next > maxStep) next = this.emaRpm - maxStep;
     this.emaRpm = next;
-    // Smooth confidence a little and keep a floor while locked.
     this.lastConfidence = Math.max(this.locked ? 0.3 : 0, this.lastConfidence * 0.6 + input.confidence * 0.4);
 
     return { rpm: this.emaRpm, locked: true, confidence: this.lastConfidence };

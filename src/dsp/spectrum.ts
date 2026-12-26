@@ -55,3 +55,4 @@ export function frequencyAxis(n: number, sampleRate: number): Float32Array {
   for (let k = 0; k < bins; k++) axis[k] = k * df;
   return axis;
 }
+

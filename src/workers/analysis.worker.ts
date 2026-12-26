@@ -44,7 +44,6 @@ function handleMessage(msg: MainToWorkerMessage): void {
   const cfg = config;
   const pcm = msg.pcm;
   const { window, gain } = getWindow(cfg.fftSize);
-  // Ensure frame length matches configured FFT size.
   let frame = pcm;
   if (pcm.length !== cfg.fftSize) {
     frame = new Float32Array(cfg.fftSize);
@@ -60,6 +59,7 @@ function handleMessage(msg: MainToWorkerMessage): void {
       fftSize: cfg.fftSize,
       sampleRate: cfg.sampleRate,
       cylinders: cfg.cylinders,
+      firingMode: cfg.firingMode ?? 'even',
       rpmMin: cfg.rpmMin,
       rpmMax: cfg.rpmMax,
       config: estimatorConfig,

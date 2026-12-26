@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULTS } from '../../src/config/defaults';
+import type { FiringMode } from '../../src/config/engine-presets';
 import { hannWindow, windowCoherentGain } from '../../src/dsp/window';
 import { computeMagnitudeSpectrum, rms } from '../../src/dsp/spectrum';
 import { estimateRpm, defaultEstimatorParams } from '../../src/rpm/estimator';
-import { synthesizeEngine, lastFrame, gaussian, mulberry32 } from '../fixtures/synth';
+import { synthesizeEngine, synthesizeTwin180, lastFrame, gaussian, mulberry32 } from '../fixtures/synth';
 
 const SR = 48000;
 const N = 8192;
@@ -14,6 +15,7 @@ function estimateFromSignal(
   samples: Float32Array,
   cylinders = 2,
   fftSize = N,
+  firingMode: FiringMode = 'even',
 ) {
   const frame = lastFrame(samples, fftSize);
   const win = fftSize === N ? w : hannWindow(fftSize);
@@ -25,6 +27,7 @@ function estimateFromSignal(
       fftSize,
       sampleRate: SR,
       cylinders,
+      firingMode,
       rpmMin: 800,
       rpmMax: 12000,
       config: DEFAULTS.estimator,
@@ -32,8 +35,27 @@ function estimateFromSignal(
   );
 }
 
-describe('RPM estimator on synthetic twin-cylinder engine signals', () => {
-  // 2018 Versys 650: 4-stroke twin (C=2) => f_fire = RPM / 60
+describe('RPM estimator on 2018 Versys 650 (180°/540° uneven parallel-twin)', () => {
+  for (const rpm of [1300, 3000, 5000, 8000]) {
+    it(`estimates ${rpm} RPM with 180°/540° uneven firing + 80 Hz mic high-pass`, () => {
+      const samples = synthesizeTwin180({
+        rpm,
+        sampleRate: SR,
+        durationSec: 1.5,
+        noiseStd: 0.02,
+        seed: 2018 + rpm,
+        highPassHz: 80,
+      });
+      const fftSize = rpm <= 1500 ? 16384 : 8192;
+      const res = estimateFromSignal(samples, 2, fftSize, 'twin-180');
+      expect(res.reason).toBe('ok');
+      expect(res.valid).toBe(true);
+      expect(Math.abs(res.rpm - rpm)).toBeLessThanOrEqual(150);
+    });
+  }
+});
+
+describe('RPM estimator on synthetic even-firing twin-cylinder engine signals', () => {
   for (const rpm of [1500, 3000, 5000, 8000]) {
     it(`estimates ${rpm} RPM within ±100 RPM (noise + decaying harmonics)`, () => {
       const fireHz = rpm / 60;
@@ -67,7 +89,7 @@ describe('RPM estimator on synthetic twin-cylinder engine signals', () => {
   });
 
   it('handles 4-stroke single cylinder preset (C=1, f=RPM/120)', () => {
-    const rpm = 4000; // fireHz = 33.33 Hz
+    const rpm = 4000;
     const samples = synthesizeEngine({
       fireHz: rpm / 120,
       sampleRate: SR,
@@ -81,7 +103,6 @@ describe('RPM estimator on synthetic twin-cylinder engine signals', () => {
   });
 
   it('does not double RPM when 2nd harmonic dominates fundamental', () => {
-    // Fire fundamental 50 Hz (3000 RPM twin). Second harmonic 3x stronger than fundamental.
     const rpm = 3000;
     const fireHz = rpm / 60;
     const samples = synthesizeEngine({
@@ -99,7 +120,6 @@ describe('RPM estimator on synthetic twin-cylinder engine signals', () => {
   });
 
   it('does not double RPM when fundamental is nearly missing but odd harmonics exist', () => {
-    // Missing fundamental (0.03), strong 2nd harmonic, moderate 3rd and 5th harmonics.
     const rpm = 3000;
     const fireHz = rpm / 60;
     const samples = synthesizeEngine({
@@ -117,8 +137,6 @@ describe('RPM estimator on synthetic twin-cylinder engine signals', () => {
   });
 
   it('does not report half RPM (subharmonic) when odd harmonics are missing', () => {
-    // Signal has harmonics at 50, 100, 150... Hz (f0 = 50 Hz). Half candidate 25 Hz would
-    // need energy at 25, 75, 125, 175 Hz which are absent.
     const rpm = 3000;
     const fireHz = rpm / 60;
     const samples = synthesizeEngine({

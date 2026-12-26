@@ -52,3 +52,4 @@ describe('dB conversion and spectrum utilities', () => {
     expect(db[peak - 50]).toBeLessThan(-100);
   });
 });
+

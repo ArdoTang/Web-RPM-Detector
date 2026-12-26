@@ -65,3 +65,4 @@ export class RpmDisplay {
     this.detailEl.textContent = text;
   }
 }
+
